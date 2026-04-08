@@ -1,0 +1,718 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <title>全国社区活动地图平台</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      font-family: "Microsoft YaHei", sans-serif;
+    }
+    body {
+      background: #f5f7fa;
+    }
+    /* 顶部导航 */
+    .header {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 60px;
+      background: #2c3e50;
+      color: white;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 0 20px;
+      z-index: 100;
+    }
+    .header h1 {
+      font-size: 22px;
+    }
+    .auth-buttons button {
+      margin-left: 10px;
+      padding: 8px 16px;
+      border: none;
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: 14px;
+    }
+    .login-btn {
+      background: #3498db;
+      color: white;
+    }
+    .register-btn {
+      background: #2ecc71;
+      color: white;
+    }
+    .logout-btn {
+      background: #e74c3c;
+      color: white;
+    }
+    /* 主容器 */
+    .container {
+      margin-top: 60px;
+      padding: 20px;
+    }
+    /* 中国地图容器 */
+    .china-map {
+      width: 100%;
+      max-width: 1000px;
+      margin: 0 auto;
+      position: relative;
+    }
+    .china-map svg {
+      width: 100%;
+      height: auto;
+    }
+    /* 省份点击区域（简化版，可扩展） */
+    .province {
+      fill: #3498db;
+      stroke: white;
+      stroke-width: 1;
+      cursor: pointer;
+      transition: fill 0.3s;
+    }
+    .province:hover {
+      fill: #2980b9;
+    }
+    /* 弹窗通用 */
+    .modal {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: rgba(0, 0, 0, 0.5);
+      display: none;
+      justify-content: center;
+      align-items: center;
+      z-index: 200;
+    }
+    .modal-content {
+      background: white;
+      width: 90%;
+      max-width: 800px;
+      max-height: 90vh;
+      overflow-y: auto;
+      border-radius: 8px;
+      padding: 20px;
+      position: relative;
+    }
+    .close-modal {
+      position: absolute;
+      top: 10px;
+      right: 15px;
+      font-size: 24px;
+      cursor: pointer;
+    }
+    /* 省份页面背景 */
+    .province-page {
+      background-size: cover;
+      background-position: center;
+      min-height: 80vh;
+      padding: 20px;
+    }
+    .province-page h2 {
+      color: white;
+      text-shadow: 0 0 5px rgba(0, 0, 0, 0.5);
+      margin-bottom: 20px;
+    }
+    /* 城市列表 */
+    .city-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 15px;
+      margin-bottom: 30px;
+    }
+    .city-item {
+      background: rgba(255, 255, 255, 0.9);
+      padding: 10px 15px;
+      border-radius: 4px;
+      cursor: pointer;
+      transition: background 0.3s;
+    }
+    .city-item:hover {
+      background: white;
+    }
+    /* 活动列表 */
+    .activity-list {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+      gap: 20px;
+    }
+    .activity-card {
+      background: white;
+      border-radius: 8px;
+      overflow: hidden;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+    }
+    .activity-card img {
+      width: 100%;
+      height: 180px;
+      object-fit: cover;
+    }
+    .activity-info {
+      padding: 15px;
+    }
+    .activity-info h3 {
+      font-size: 18px;
+      margin-bottom: 8px;
+    }
+    .activity-info p {
+      font-size: 14px;
+      color: #666;
+      margin-bottom: 5px;
+    }
+    .activity-btn {
+      background: #3498db;
+      color: white;
+      border: none;
+      padding: 8px 12px;
+      border-radius: 4px;
+      cursor: pointer;
+      margin-top: 10px;
+    }
+    .activity-btn:disabled {
+      background: #bdc3c7;
+      cursor: not-allowed;
+    }
+    /* 活动详情 */
+    .activity-detail {
+      padding: 20px;
+    }
+    .activity-detail img {
+      width: 100%;
+      max-height: 400px;
+      object-fit: cover;
+      border-radius: 8px;
+      margin-bottom: 20px;
+    }
+    .activity-detail h2 {
+      margin-bottom: 15px;
+    }
+    .activity-detail p {
+      font-size: 16px;
+      line-height: 1.6;
+      margin-bottom: 10px;
+    }
+    /* 个人中心 */
+    .user-center {
+      padding: 20px;
+    }
+    .user-center h2 {
+      margin-bottom: 20px;
+    }
+    .joined-activities {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+      gap: 20px;
+    }
+    /* 管理员后台 */
+    .admin-panel {
+      padding: 20px;
+    }
+    .admin-panel h2 {
+      margin-bottom: 20px;
+    }
+    .admin-activity-form {
+      background: white;
+      padding: 20px;
+      border-radius: 8px;
+      margin-bottom: 30px;
+    }
+    .admin-activity-form input,
+    .admin-activity-form textarea {
+      width: 100%;
+      padding: 10px;
+      margin-bottom: 15px;
+      border: 1px solid #ddd;
+      border-radius: 4px;
+    }
+    .admin-activity-form button {
+      background: #2ecc71;
+      color: white;
+      border: none;
+      padding: 10px 20px;
+      border-radius: 4px;
+      cursor: pointer;
+    }
+    .admin-activity-list {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+      gap: 20px;
+    }
+  </style>
+</head>
+<body>
+  <!-- 顶部导航 -->
+  <div class="header">
+    <h1>全国社区活动地图平台</h1>
+    <div class="auth-buttons">
+      <button class="login-btn" onclick="openLogin()">登录</button>
+      <button class="register-btn" onclick="openRegister()">注册</button>
+      <button class="logout-btn" onclick="logout()" style="display: none;">退出登录</button>
+    </div>
+  </div>
+
+  <!-- 主容器 -->
+  <div class="container">
+    <!-- 中国地图（简化版SVG，可替换为标准地图） -->
+    <div class="china-map">
+      <svg viewBox="0 0 1000 800" xmlns="http://www.w3.org/2000/svg">
+        <!-- 示例省份：北京 -->
+        <path class="province" id="beijing" d="M400,200 L420,200 L420,220 L400,220 Z" data-name="北京" data-bg="https://tse4-mm.cn.bing.net/th/id/OIP.8Z8Z8Z8Z8Z8Z8Z8Z8Z8ZHaHa?rs=1&pid=ImgDetMain"></path>
+        <!-- 示例省份：上海 -->
+        <path class="province" id="shanghai" d="M600,300 L620,300 L620,320 L600,320 Z" data-name="上海" data-bg="https://tse4-mm.cn.bing.net/th/id/OIP.9Z9Z9Z9Z9Z9Z9Z9Z9Z9ZHaHa?rs=1&pid=ImgDetMain"></path>
+        <!-- 示例省份：广东 -->
+        <path class="province" id="guangdong" d="M500,500 L520,500 L520,520 L500,520 Z" data-name="广东" data-bg="https://tse4-mm.cn.bing.net/th/id/OIP.7Z7Z7Z7Z7Z7Z7Z7Z7Z7ZHaHa?rs=1&pid=ImgDetMain"></path>
+        <!-- 可继续添加其他省份路径 -->
+      </svg>
+    </div>
+  </div>
+
+  <!-- 登录弹窗 -->
+  <div class="modal" id="loginModal">
+    <div class="modal-content">
+      <span class="close-modal" onclick="closeModal('loginModal')">&times;</span>
+      <h2>登录</h2>
+      <input type="text" id="loginUsername" placeholder="用户名" style="margin: 10px 0; padding: 8px; width: 100%;">
+      <input type="password" id="loginPassword" placeholder="密码" style="margin: 10px 0; padding: 8px; width: 100%;">
+      <button onclick="login()" style="padding: 8px 16px; background: #3498db; color: white; border: none; border-radius: 4px; cursor: pointer;">登录</button>
+      <p style="margin-top: 10px;">没有账号？<a href="#" onclick="openRegister(); closeModal('loginModal')">立即注册</a></p>
+    </div>
+  </div>
+
+  <!-- 注册弹窗 -->
+  <div class="modal" id="registerModal">
+    <div class="modal-content">
+      <span class="close-modal" onclick="closeModal('registerModal')">&times;</span>
+      <h2>注册</h2>
+      <input type="text" id="registerUsername" placeholder="用户名" style="margin: 10px 0; padding: 8px; width: 100%;">
+      <input type="password" id="registerPassword" placeholder="密码" style="margin: 10px 0; padding: 8px; width: 100%;">
+      <button onclick="register()" style="padding: 8px 16px; background: #2ecc71; color: white; border: none; border-radius: 4px; cursor: pointer;">注册</button>
+    </div>
+  </div>
+
+  <!-- 省份页面弹窗 -->
+  <div class="modal" id="provinceModal">
+    <div class="modal-content province-page" id="provincePage">
+      <span class="close-modal" onclick="closeModal('provinceModal')">&times;</span>
+      <h2 id="provinceTitle"></h2>
+      <div class="city-list" id="cityList"></div>
+      <h3 style="color: white; text-shadow: 0 0 5px rgba(0,0,0,0.5); margin: 20px 0;">社区活动推荐</h3>
+      <div class="activity-list" id="provinceActivityList"></div>
+    </div>
+  </div>
+
+  <!-- 城市页面弹窗 -->
+  <div class="modal" id="cityModal">
+    <div class="modal-content province-page" id="cityPage">
+      <span class="close-modal" onclick="closeModal('cityModal')">&times;</span>
+      <h2 id="cityTitle"></h2>
+      <h3 style="color: white; text-shadow: 0 0 5px rgba(0,0,0,0.5); margin: 20px 0;">社区活动推荐</h3>
+      <div class="activity-list" id="cityActivityList"></div>
+    </div>
+  </div>
+
+  <!-- 活动详情弹窗 -->
+  <div class="modal" id="activityDetailModal">
+    <div class="modal-content activity-detail">
+      <span class="close-modal" onclick="closeModal('activityDetailModal')">&times;</span>
+      <h2 id="activityDetailTitle"></h2>
+      <img id="activityDetailImg" src="" alt="活动图片">
+      <p id="activityDetailDesc"></p>
+      <p><strong>社区名称：</strong><span id="activityDetailCommunity"></span></p>
+      <p><strong>活动地点：</strong><span id="activityDetailLocation"></span></p>
+      <p><strong>计划报名人数：</strong><span id="activityDetailPlan"></span></p>
+      <p><strong>已报名人数：</strong><span id="activityDetailJoined"></span></p>
+      <button id="joinActivityBtn" class="activity-btn" onclick="joinActivity()">报名参加</button>
+    </div>
+  </div>
+
+  <!-- 个人中心弹窗 -->
+  <div class="modal" id="userCenterModal">
+    <div class="modal-content user-center">
+      <span class="close-modal" onclick="closeModal('userCenterModal')">&times;</span>
+      <h2>个人中心</h2>
+      <h3>我参与的活动</h3>
+      <div class="joined-activities" id="joinedActivities"></div>
+    </div>
+  </div>
+
+  <!-- 管理员后台弹窗 -->
+  <div class="modal" id="adminModal">
+    <div class="modal-content admin-panel">
+      <span class="close-modal" onclick="closeModal('adminModal')">&times;</span>
+      <h2>管理员后台</h2>
+      <div class="admin-activity-form">
+        <h3>添加新活动</h3>
+        <input type="text" id="adminActivityName" placeholder="活动名称">
+        <input type="text" id="adminActivityProvince" placeholder="省份">
+        <input type="text" id="adminActivityCity" placeholder="城市">
+        <input type="text" id="adminActivityCommunity" placeholder="社区名称">
+        <input type="text" id="adminActivityLocation" placeholder="活动地点">
+        <input type="number" id="adminActivityPlan" placeholder="计划报名人数">
+        <input type="number" id="adminActivityJoined" placeholder="已报名人数">
+        <input type="text" id="adminActivityImg" placeholder="活动图片URL">
+        <textarea id="adminActivityDesc" placeholder="活动详情" rows="5"></textarea>
+        <button onclick="addActivityByAdmin()">添加活动</button>
+      </div>
+      <h3>所有活动管理</h3>
+      <div class="admin-activity-list" id="adminActivityList"></div>
+    </div>
+  </div>
+
+  <script>
+    // 模拟数据
+    const provinces = {
+      "北京": {
+        bg: "https://tse4-mm.cn.bing.net/th/id/OIP.8Z8Z8Z8Z8Z8Z8Z8Z8Z8ZHaHa?rs=1&pid=ImgDetMain",
+        cities: ["北京市"],
+        activities: [
+          {
+            id: 1,
+            name: "北京社区文化节",
+            province: "北京",
+            city: "北京市",
+            community: "朝阳社区",
+            location: "北京市朝阳区朝阳公园",
+            plan: 200,
+            joined: 150,
+            img: "https://tse4-mm.cn.bing.net/th/id/OIP.1Z1Z1Z1Z1Z1Z1Z1Z1Z1ZHaHa?rs=1&pid=ImgDetMain",
+            desc: "北京社区文化节旨在丰富居民文化生活，包含文艺表演、非遗展示、亲子互动等环节。"
+          }
+        ]
+      },
+      "上海": {
+        bg: "https://tse4-mm.cn.bing.net/th/id/OIP.9Z9Z9Z9Z9Z9Z9Z9Z9Z9ZHaHa?rs=1&pid=ImgDetMain",
+        cities: ["上海市"],
+        activities: [
+          {
+            id: 2,
+            name: "上海社区志愿服务日",
+            province: "上海",
+            city: "上海市",
+            community: "浦东社区",
+            location: "上海市浦东新区世纪公园",
+            plan: 150,
+            joined: 120,
+            img: "https://tse4-mm.cn.bing.net/th/id/OIP.2Z2Z2Z2Z2Z2Z2Z2Z2Z2ZHaHa?rs=1&pid=ImgDetMain",
+            desc: "上海社区志愿服务日组织居民参与环保、敬老、助残等志愿服务活动。"
+          }
+        ]
+      },
+      "广东": {
+        bg: "https://tse4-mm.cn.bing.net/th/id/OIP.7Z7Z7Z7Z7Z7Z7Z7Z7Z7ZHaHa?rs=1&pid=ImgDetMain",
+        cities: ["广州市", "深圳市"],
+        activities: [
+          {
+            id: 3,
+            name: "广州社区美食节",
+            province: "广东",
+            city: "广州市",
+            community: "天河社区",
+            location: "广州市天河区天河城",
+            plan: 300,
+            joined: 250,
+            img: "https://tse4-mm.cn.bing.net/th/id/OIP.3Z3Z3Z3Z3Z3Z3Z3Z3Z3ZHaHa?rs=1&pid=ImgDetMain",
+            desc: "广州社区美食节汇聚各地特色美食，让居民品尝舌尖上的美味。"
+          },
+          {
+            id: 4,
+            name: "深圳社区科技展",
+            province: "广东",
+            city: "深圳市",
+            community: "南山社区",
+            location: "深圳市南山区科技园",
+            plan: 250,
+            joined: 200,
+            img: "https://tse4-mm.cn.bing.net/th/id/OIP.4Z4Z4Z4Z4Z4Z4Z4Z4Z4ZHaHa?rs=1&pid=ImgDetMain",
+            desc: "深圳社区科技展展示前沿科技产品，提升居民科技素养。"
+          }
+        ]
+      }
+    };
+
+    // 用户数据
+    let currentUser = null;
+    const users = JSON.parse(localStorage.getItem("users")) || [];
+    const adminUsers = ["admin"]; // 管理员账号
+
+    // 活动数据
+    let activities = JSON.parse(localStorage.getItem("activities")) || Object.values(provinces).flatMap(p => p.activities);
+
+    // 初始化
+    document.addEventListener("DOMContentLoaded", () => {
+      // 绑定省份点击事件
+      document.querySelectorAll(".province").forEach(prov => {
+        prov.addEventListener("click", () => {
+          const name = prov.getAttribute("data-name");
+          const bg = prov.getAttribute("data-bg");
+          openProvincePage(name, bg);
+        });
+      });
+      // 检查登录状态
+      checkLoginStatus();
+    });
+
+    // 打开登录弹窗
+    function openLogin() {
+      document.getElementById("loginModal").style.display = "flex";
+    }
+
+    // 打开注册弹窗
+    function openRegister() {
+      document.getElementById("registerModal").style.display = "flex";
+    }
+
+    // 关闭弹窗
+    function closeModal(modalId) {
+      document.getElementById(modalId).style.display = "none";
+    }
+
+    // 登录
+    function login() {
+      const username = document.getElementById("loginUsername").value;
+      const password = document.getElementById("loginPassword").value;
+      const user = users.find(u => u.username === username && u.password === password);
+      if (user) {
+        currentUser = user;
+        localStorage.setItem("currentUser", JSON.stringify(currentUser));
+        closeModal("loginModal");
+        checkLoginStatus();
+        alert("登录成功！");
+      } else {
+        alert("用户名或密码错误！");
+      }
+    }
+
+    // 注册
+    function register() {
+      const username = document.getElementById("registerUsername").value;
+      const password = document.getElementById("registerPassword").value;
+      if (users.find(u => u.username === username)) {
+        alert("用户名已存在！");
+        return;
+      }
+      const newUser = { username, password, joinedActivities: [] };
+      users.push(newUser);
+      localStorage.setItem("users", JSON.stringify(users));
+      closeModal("registerModal");
+      alert("注册成功，请登录！");
+      openLogin();
+    }
+
+    // 退出登录
+    function logout() {
+      currentUser = null;
+      localStorage.removeItem("currentUser");
+      checkLoginStatus();
+      alert("已退出登录！");
+    }
+
+    // 检查登录状态
+    function checkLoginStatus() {
+      currentUser = JSON.parse(localStorage.getItem("currentUser"));
+      const loginBtn = document.querySelector(".login-btn");
+      const registerBtn = document.querySelector(".register-btn");
+      const logoutBtn = document.querySelector(".logout-btn");
+      if (currentUser) {
+        loginBtn.style.display = "none";
+        registerBtn.style.display = "none";
+        logoutBtn.style.display = "inline-block";
+        // 添加个人中心入口
+        const userCenterBtn = document.createElement("button");
+        userCenterBtn.innerText = "个人中心";
+        userCenterBtn.className = "login-btn";
+        userCenterBtn.onclick = openUserCenter;
+        document.querySelector(".auth-buttons").appendChild(userCenterBtn);
+        // 管理员入口
+        if (adminUsers.includes(currentUser.username)) {
+          const adminBtn = document.createElement("button");
+          adminBtn.innerText = "管理员后台";
+          adminBtn.className = "register-btn";
+          adminBtn.onclick = openAdminPanel;
+          document.querySelector(".auth-buttons").appendChild(adminBtn);
+        }
+      } else {
+        loginBtn.style.display = "inline-block";
+        registerBtn.style.display = "inline-block";
+        logoutBtn.style.display = "none";
+        // 移除个人中心和管理员按钮
+        document.querySelectorAll(".auth-buttons button:not(.login-btn):not(.register-btn):not(.logout-btn)").forEach(btn => btn.remove());
+      }
+    }
+
+    // 打开省份页面
+    function openProvincePage(provinceName, bgUrl) {
+      const provinceData = provinces[provinceName];
+      document.getElementById("provinceTitle").innerText = provinceName + "社区活动";
+      document.getElementById("provincePage").style.backgroundImage = `url(${bgUrl})`;
+      // 渲染城市
+      const cityList = document.getElementById("cityList");
+      cityList.innerHTML = "";
+      provinceData.cities.forEach(city => {
+        const cityItem = document.createElement("div");
+        cityItem.className = "city-item";
+        cityItem.innerText = city;
+        cityItem.onclick = () => openCityPage(provinceName, city, bgUrl);
+        cityList.appendChild(cityItem);
+      });
+      // 渲染活动
+      const activityList = document.getElementById("provinceActivityList");
+      activityList.innerHTML = "";
+      provinceData.activities.forEach(activity => {
+        const card = createActivityCard(activity);
+        activityList.appendChild(card);
+      });
+      document.getElementById("provinceModal").style.display = "flex";
+    }
+
+    // 打开城市页面
+    function openCityPage(provinceName, cityName, bgUrl) {
+      const provinceData = provinces[provinceName];
+      const cityActivities = provinceData.activities.filter(a => a.city === cityName);
+      document.getElementById("cityTitle").innerText = cityName + "社区活动";
+      document.getElementById("cityPage").style.backgroundImage = `url(${bgUrl})`;
+      // 渲染活动
+      const activityList = document.getElementById("cityActivityList");
+      activityList.innerHTML = "";
+      cityActivities.forEach(activity => {
+        const card = createActivityCard(activity);
+        activityList.appendChild(card);
+      });
+      document.getElementById("cityModal").style.display = "flex";
+    }
+
+    // 创建活动卡片
+    function createActivityCard(activity) {
+      const card = document.createElement("div");
+      card.className = "activity-card";
+      card.innerHTML = `
+        <img src="${activity.img}" alt="${activity.name}">
+        <div class="activity-info">
+          <h3>${activity.name}</h3>
+          <p>社区：${activity.community}</p>
+          <p>地点：${activity.location}</p>
+          <p>计划：${activity.plan}人 | 已报：${activity.joined}人</p>
+          <button class="activity-btn" onclick="openActivityDetail(${activity.id})">查看详情</button>
+        </div>
+      `;
+      return card;
+    }
+
+    // 打开活动详情
+    function openActivityDetail(activityId) {
+      const activity = activities.find(a => a.id === activityId);
+      document.getElementById("activityDetailTitle").innerText = activity.name;
+      document.getElementById("activityDetailImg").src = activity.img;
+      document.getElementById("activityDetailDesc").innerText = activity.desc;
+      document.getElementById("activityDetailCommunity").innerText = activity.community;
+      document.getElementById("activityDetailLocation").innerText = activity.location;
+      document.getElementById("activityDetailPlan").innerText = activity.plan;
+      document.getElementById("activityDetailJoined").innerText = activity.joined;
+      // 报名按钮状态
+      const joinBtn = document.getElementById("joinActivityBtn");
+      if (currentUser) {
+        joinBtn.disabled = false;
+        joinBtn.setAttribute("data-id", activityId);
+      } else {
+        joinBtn.disabled = true;
+        joinBtn.innerText = "请登录后报名";
+      }
+      document.getElementById("activityDetailModal").style.display = "flex";
+    }
+
+    // 报名活动
+    function joinActivity() {
+      if (!currentUser) {
+        alert("请先登录！");
+        openLogin();
+        return;
+      }
+      const activityId = parseInt(document.getElementById("joinActivityBtn").getAttribute("data-id"));
+      const activity = activities.find(a => a.id === activityId);
+      if (activity.joined >= activity.plan) {
+        alert("活动名额已满！");
+        return;
+      }
+      if (currentUser.joinedActivities.includes(activityId)) {
+        alert("您已报名该活动！");
+        return;
+      }
+      // 更新活动已报名人数
+      activity.joined++;
+      // 更新用户参与活动
+      currentUser.joinedActivities.push(activityId);
+      // 保存数据
+      localStorage.setItem("activities", JSON.stringify(activities));
+      localStorage.setItem("currentUser", JSON.stringify(currentUser));
+      // 更新用户列表
+      const userIndex = users.findIndex(u => u.username === currentUser.username);
+      users[userIndex] = currentUser;
+      localStorage.setItem("users", JSON.stringify(users));
+      alert("报名成功！");
+      closeModal("activityDetailModal");
+    }
+
+    // 打开个人中心
+    function openUserCenter() {
+      const joinedActivities = activities.filter(a => currentUser.joinedActivities.includes(a.id));
+      const container = document.getElementById("joinedActivities");
+      container.innerHTML = "";
+      joinedActivities.forEach(activity => {
+        const card = createActivityCard(activity);
+        container.appendChild(card);
+      });
+      document.getElementById("userCenterModal").style.display = "flex";
+    }
+
+    // 打开管理员后台
+    function openAdminPanel() {
+      // 渲染所有活动
+      const adminActivityList = document.getElementById("adminActivityList");
+      adminActivityList.innerHTML = "";
+      activities.forEach(activity => {
+        const card = createActivityCard(activity);
+        adminActivityList.appendChild(card);
+      });
+      document.getElementById("adminModal").style.display = "flex";
+    }
+
+    // 管理员添加活动
+    function addActivityByAdmin() {
+      const newActivity = {
+        id: Date.now(),
+        name: document.getElementById("adminActivityName").value,
+        province: document.getElementById("adminActivityProvince").value,
+        city: document.getElementById("adminActivityCity").value,
+        community: document.getElementById("adminActivityCommunity").value,
+        location: document.getElementById("adminActivityLocation").value,
+        plan: parseInt(document.getElementById("adminActivityPlan").value),
+        joined: parseInt(document.getElementById("adminActivityJoined").value),
+        img: document.getElementById("adminActivityImg").value,
+        desc: document.getElementById("adminActivityDesc").value
+      };
+      activities.push(newActivity);
+      // 更新省份数据
+      if (!provinces[newActivity.province]) {
+        provinces[newActivity.province] = { bg: "", cities: [newActivity.city], activities: [] };
+      }
+      if (!provinces[newActivity.province].cities.includes(newActivity.city)) {
+        provinces[newActivity.province].cities.push(newActivity.city);
+      }
+      provinces[newActivity.province].activities.push(newActivity);
+      // 保存数据
+      localStorage.setItem("activities", JSON.stringify(activities));
+      alert("活动添加成功！");
+      // 清空表单
+      document.querySelectorAll(".admin-activity-form input, .admin-activity-form textarea").forEach(input => input.value = "");
+      // 重新渲染活动列表
+      openAdminPanel();
+    }
+  </script>
+</body>
+</html>
